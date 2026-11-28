@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Kulkas</title>
+<style>
+:root{--bg:#eef4f6;--ink:#0e2a35;--mut:#58727d;--line:#d3e0e5;--ok:#1f9d74;--warn:#d98e0b;--bad:#d9453d;--ice:#7fd1e8;--panel:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:18px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+h1{font-size:19px;margin:0 auto 0 0;font-weight:650}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border:1px solid var(--line);border-radius:99px;background:var(--panel);font-size:13px;color:var(--mut)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.pill.on i{background:var(--ok)}.pill.stale i{background:var(--warn)}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+#alarm{display:none;background:var(--bad);color:#fff;padding:12px 16px;border-radius:12px;margin-bottom:12px;font-weight:600}
+.main,.charts,.low{display:grid;gap:14px}
+.main{grid-template-columns:5fr 7fr}
+.charts{grid-template-columns:1fr 1fr;margin-top:14px}
+.low{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:14px}
+@media(max-width:720px){.main,.charts{grid-template-columns:1fr}}
+.hero{background:#0e2a35;color:#e9f6fa;border-radius:20px;padding:26px 24px;display:flex;flex-direction:column;justify-content:space-between;min-height:270px;transition:background .6s}
+.hero.bad{background:#5b1f1f}
+.hero p{margin:0;color:#9fc3cf;font-size:14px}
+#t{font-size:clamp(76px,14vw,116px);font-weight:200;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#t small{font-size:.34em;font-weight:300;color:#9fc3cf;letter-spacing:0}
+.bar{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.16);margin:8px 0 4px}
+.bar span{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ok);opacity:.6}
+.bar b{position:absolute;top:-4px;left:0;width:4px;height:16px;border-radius:2px;background:#fff;transform:translateX(-50%);transition:left .5s}
+.rows{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:2px 22px}
+.rows section{padding:16px 0;border-bottom:1px solid var(--line)}
+.rows section:last-child{border:0}
+.rows .bar{background:var(--line)}.rows .bar b{background:var(--ink)}
+.h{display:flex;justify-content:space-between;align-items:baseline;color:var(--mut);font-size:14px}
+.v{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.v small{font-size:14px;font-weight:400;color:var(--mut)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--mut);font-size:14px;margin-top:4px}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.box h2{margin:0 0 8px;font-size:15px;font-weight:600}
+canvas{width:100%;height:140px;display:block}
+.history{margin-top:14px}.history-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin:10px 0 14px}.history-tools label{font-size:13px;color:var(--mut)}.history-tools input,.history-tools select{display:block;width:100%;font:inherit;padding:7px 9px;margin-top:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}.table-wrap{overflow:auto;max-height:360px;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#f5f9fa;color:var(--mut)}.history-status{font-size:13px;color:var(--mut);margin:6px 0}.history-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}@media(max-width:720px){.history-grid{grid-template-columns:1fr}}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+form label{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}
+input{display:block;width:100%;font:inherit;padding:6px 9px;margin-top:2px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+#thr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}#thr button{grid-column:1/-1}
+#log{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;font-size:14px}
+#log li{padding:5px 0;border-bottom:1px solid var(--line)}
+dialog{border:0;border-radius:16px;padding:22px;width:min(380px,92vw);color:var(--ink)}
+dialog::backdrop{background:rgba(14,42,53,.5)}
+dialog h3{margin:0 0 12px}.chk{display:flex!important;gap:8px;align-items:center}.chk input{width:auto;margin:0}
+.hint{font-size:12px;color:var(--mut);margin:0 0 12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:99px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Smart Kulkas</h1>
+    <span class="pill" id="pb"><i></i>Broker: putus</span>
+    <span class="pill" id="pd"><i></i>Perangkat: menunggu data</span>
+    <button id="cfgBtn">Pengaturan koneksi</button>
+  </header>
+  <div id="alarm"></div>
+
+  <div class="main">
+    <div class="hero" id="hero">
+      <p>Suhu di dalam kulkas</p>
+      <div id="t">--<small> °C</small></div>
+      <div>
+        <div class="bar" id="tb"><span></span><b></b></div>
+        <p id="tz">Rentang aman 2–8 °C</p>
+      </div>
+    </div>
+    <div class="rows">
+      <section>
+        <div class="h"><span>Pintu</span><span id="mu">Alarm aktif</span></div>
+        <div class="v" id="d">--</div>
+        <div class="stats"><span>Terbuka sekarang <b id="do">0s</b></span><span>Dibuka hari ini <b id="dc">0</b>×</span><span>Total terbuka <b id="dt">0s</b></span></div>
+      </section>
+      <section>
+        <div class="h"><span>Indeks gas pembusukan (MQ-2)</span><span id="gs">--</span></div>
+        <div class="v" id="g">--<small> %</small></div>
+        <div class="bar" id="gb"><span></span><b></b></div>
+        <div class="stats"><span>100% = udara kulkas saat kalibrasi. Makin tinggi, makin banyak gas.</span></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="box"><h2>Suhu (°C), sesi ini</h2><canvas id="ct"></canvas></div>
+    <div class="box"><h2>Indeks gas (%), sesi ini</h2><canvas id="cg"></canvas></div>
+  </div>
+
+  <div class="box history">
+    <h2>Database InfluxDB — Riwayat Sensor</h2>
+    <p class="hint">Data historis dibaca dari InfluxDB Cloud melalui backend Python. Backend harus tetap berjalan agar telemetri baru tersimpan.</p>
+    <div class="history-tools">
+      <label>Dari waktu<input id="histStart" type="datetime-local"></label>
+      <label>Sampai waktu<input id="histStop" type="datetime-local"></label>
+      <button id="loadHistory">Muat riwayat</button>
+      <button id="exportTelemetry">Ekspor sensor CSV</button>
+      <button id="exportEvents">Ekspor alarm/pintu CSV</button>
+    </div>
+    <div id="historyStatus" class="history-status">Menunggu backend InfluxDB...</div>
+    <div class="history-grid">
+      <div><h2>Grafik suhu historis (°C)</h2><canvas id="historyTemp"></canvas></div>
+      <div><h2>Grafik gas historis (%)</h2><canvas id="historyGas"></canvas></div>
+    </div>
+    <h2 style="margin-top:16px">Tabel riwayat sensor</h2>
+    <div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Suhu °C</th><th>Gas %</th><th>Gas status</th><th>Pintu</th><th>Alarm</th></tr></thead><tbody id="historyRows"><tr><td colspan="6">Belum memuat data.</td></tr></tbody></table></div>
+    <h2 style="margin-top:16px">Riwayat alarm dan pintu</h2>
+    <div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis kejadian</th><th>Status</th><th>Keterangan</th></tr></thead><tbody id="eventRows"><tr><td colspan="4">Belum memuat kejadian.</td></tr></tbody></table></div>
+  </div>
+
+  <div class="low">
+    <div class="box" id="ctl" hidden>
+      <h2>Kontrol jarak jauh</h2>
+      <div class="btns">
+        <button data-m="5">Mute 5 menit</button><button data-m="15">Mute 15 menit</button><button data-m="30">Mute 30 menit</button>
+        <button id="un">Aktifkan alarm</button><button id="st">Minta status</button><button id="cal">Kalibrasi gas</button>
+      </div>
+      <form id="thr">
+        <label>Suhu minimum (°C)<input id="imin" type="number" step="0.5"></label>
+        <label>Suhu maksimum (°C)<input id="imax" type="number" step="0.5"></label>
+        <label>Pintu terbuka maks (detik)<input id="idm" type="number" min="5"></label>
+        <label>Ambang gas busuk (%)<input id="igm" type="number" min="101"></label>
+        <button>Simpan ambang batas</button>
+      </form>
+    </div>
+    <div class="box"><h2>Kejadian terbaru</h2><ul id="log"></ul></div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="f">
+    <h3>Koneksi MQTT</h3>
+    <label>Host CloudAMQP (LavinMQ)<input name="host" placeholder="capybara.lmq.cloudamqp.com"></label>
+    <label>Username<input name="user" autocomplete="username"></label>
+    <label>Password<input name="pass" type="password" autocomplete="current-password"></label>
+    <label>Device ID<input name="dev" placeholder="device_001"></label>
+    <label class="chk"><input type="checkbox" name="admin">Akun ini punya izin kontrol (admin)</label>
+    <p class="hint">CloudAMQP browser MQTT menggunakan WSS port 443 dengan jalur /ws/mqtt. Backend Python memakai MQTTS port 8883. Gunakan password broker terbaru.</p>
+    <button>Simpan dan hubungkan</button>
+    <button type="button" id="resetCfg">Reset pengaturan tersimpan</button>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+/* Isi host/user/pass dengan akun VIEWER (Subscribe only) agar pengunjung langsung melihat data.
+   JANGAN taruh akun admin di sini; file ini bisa dibaca siapa saja. */
+// Default sesuai detail instance CloudAMQP LavinMQ milik pengguna.
+// Password sengaja dikosongkan: masukkan password terbaru melalui dialog koneksi.
+const DEF={host:"capybara.lmq.cloudamqp.com",user:"ikjwplle:ikjwplle",pass:"",dev:"device_001",admin:false};
+
+const $=s=>document.querySelector(s), KEY="fridge-cfg";
+let cfg={...DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+let client,base,last=0,devOn=false,prev={},H={t:[],g:[]},th={tmin:2,tmax:8,gwarn:130,gmax:160};
+const ALM={SUHU_TINGGI:"Suhu terlalu tinggi",SUHU_RENDAH:"Suhu terlalu rendah",PINTU_LAMA:"Pintu terbuka terlalu lama",GAS_BUSUK:"Indikasi makanan atau minuman busuk (gas)"};
+const fmt=s=>s>=60?Math.floor(s/60)+"m "+String(s%60).padStart(2,"0")+"s":s+"s";
+const pill=(id,c,t)=>{const e=$("#"+id);e.className="pill "+c;e.lastChild.textContent=t};
+const toast=m=>{const e=$("#toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)};
+function log(m,c){const l=$("#log"),li=document.createElement("li");li.className=c||"";li.textContent=new Date().toLocaleTimeString("id-ID")+"  "+m;l.prepend(li);while(l.children.length>40)l.lastChild.remove()}
+
+function connect(){
+  if(client)client.end(true);
+  $("#ctl").hidden=!cfg.admin;
+  if(!cfg.host||!cfg.user){openDlg();return}
+  base="v1/refrigerator/"+cfg.dev+"/";
+  // CloudAMQP instance pada screenshot menggunakan LavinMQ (.lmq.cloudamqp.com).
+  // LavinMQ menerima MQTT over secure WebSocket pada management TLS port 15671.
+  // Jangan gunakan port MQTTS 8883 di browser: port itu untuk koneksi TCP ESP32.
+  const wsUrl="wss://"+cfg.host+":443/ws/mqtt";
+  log("Menghubungkan ke "+wsUrl,"warn");
+  client=mqtt.connect(wsUrl,{
+    protocolVersion:4,                 // MQTT 3.1.1
+    username:cfg.user,
+    password:cfg.pass,
+    clientId:"web-"+Math.random().toString(16).slice(2,10),
+    clean:true,
+    keepalive:30,
+    connectTimeout:20000,
+    reconnectPeriod:5000,
+    resubscribe:true
+  });
+  client.on("connect",()=>{
+    pill("pb","on","Broker: terhubung");
+    log("Dashboard berhasil terhubung ke CloudAMQP.","ok");
+    client.subscribe(["telemetry","status","config"].map(x=>base+x),{qos:0},err=>{
+      if(err) log("Gagal subscribe topik: "+err.message,"bad");
+      else log("Berlangganan topik perangkat berhasil.","ok");
+    });
+  });
+  client.on("close",()=>{pill("pb","","Broker: putus");render()});
+  client.on("reconnect",()=>log("Mencoba menghubungkan ulang ke broker...","warn"));
+  client.on("offline",()=>log("Koneksi dashboard offline.","bad"));
+  client.on("error",e=>log("MQTT/WebSocket error: "+(e?.message||String(e))+". Periksa endpoint WSS port 443 /ws/mqtt, internet, username, password, dan izin akun.","bad"));
+  client.on("message",onMsg);
+}
+function onMsg(t,m){
+  const k=t.slice(base.length),s=m.toString();
+  if(k==="status"){devOn=s==="online";log("Perangkat "+s,devOn?"ok":"bad");render()}
+  else if(k==="config"){try{const c=JSON.parse(s);
+    Object.assign(th,{tmin:c.temp_min,tmax:c.temp_max,gwarn:c.gas_warn,gmax:c.gas_max});
+    $("#imin").value=c.temp_min;$("#imax").value=c.temp_max;$("#idm").value=c.door_max_s;$("#igm").value=c.gas_max;
+    $("#tz").textContent="Rentang aman "+c.temp_min+"–"+c.temp_max+" °C";draw()}catch(e){}}
+  else if(k==="telemetry"){let d;try{d=JSON.parse(s)}catch(e){return}if(d.buffered)return;last=Date.now();update(d)}
+}
+function bar(sel,v,lo,hi,zl,zh){
+  const p=x=>Math.min(100,Math.max(0,(x-lo)/(hi-lo)*100)),e=$(sel);
+  e.children[0].style.left=p(zl)+"%";e.children[0].style.width=(p(zh)-p(zl))+"%";
+  e.children[1].style.left=(v==null?0:p(v))+"%";
+}
+function update(d){
+  const t=d.temperature,bad=t!=null&&(t>th.tmax||t<th.tmin);
+  $("#t").innerHTML=(t==null?"--":t.toFixed(1))+"<small> °C</small>";
+  $("#hero").className="hero"+(bad?" bad":"");
+  bar("#tb",t,-5,20,th.tmin,th.tmax);
+  const op=d.door_status==="OPEN";
+  $("#d").textContent=op?"Terbuka":"Tertutup";$("#d").className="v "+(op?"warn":"ok");
+  $("#do").textContent=fmt(d.door_open_s||0);$("#dc").textContent=d.door_count??0;$("#dt").textContent=fmt(d.door_total_s||0);
+  const gs=d.gas_status||"",gc=gs==="BUSUK"?"bad":gs==="WASPADA"?"warn":gs==="NORMAL"?"ok":"";
+  $("#g").innerHTML=Math.round(d.gas_index??100)+"<small> %</small>";$("#g").className="v "+gc;
+  $("#gs").textContent=gs==="WARMUP"?"Pemanasan sensor (±3 menit)":gs;$("#gs").className=gc;
+  bar("#gb",d.gas_index,80,220,80,th.gwarn);
+  $("#mu").textContent=d.muted?"Alarm di-mute":"Alarm aktif";
+  const a=d.alarm,al=$("#alarm"),on=a&&a!=="NONE";
+  al.style.display=on?"block":"none";al.textContent="⚠ "+(ALM[a]||a);
+  if(prev.door!==undefined&&prev.door!==d.door_status)log("Pintu "+(op?"dibuka":"ditutup"),op?"warn":"");
+  if(prev.alarm!==undefined&&prev.alarm!==a)log(on?"ALARM: "+(ALM[a]||a):"Kondisi kembali normal",on?"bad":"ok");
+  prev={door:d.door_status,alarm:a};
+  if(t!=null)H.t.push(t);H.g.push(d.gas_index??100);
+  for(const k in H)while(H[k].length>180)H[k].shift();
+  draw();render();
+}
+function render(){
+  const age=Math.round((Date.now()-last)/1000);
+  if(!client||!client.connected)pill("pd","","Perangkat: tidak diketahui");
+  else if(!devOn)pill("pd","","Perangkat: offline");
+  else if(last&&age>35)pill("pd","stale","Perangkat: data lama ("+fmt(age)+")");
+  else pill("pd","on","Perangkat: online");
+}
+function line(sel,a,band){
+  const c=$(sel),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;
+  const x=c.getContext("2d"),css=getComputedStyle(document.body);x.scale(r,r);
+  const lo=Math.min(band[0],...a)-1,hi=Math.max(band[1],...a)+1,Y=v=>h-6-(v-lo)/(hi-lo)*(h-12);
+  x.globalAlpha=.16;x.fillStyle=css.getPropertyValue("--ok").trim();x.fillRect(0,Y(band[1]),w,Y(band[0])-Y(band[1]));x.globalAlpha=1;
+  if(a.length<2)return;
+  const st=w/179;x.strokeStyle=css.getPropertyValue("--ink").trim();x.lineWidth=1.8;x.beginPath();
+  a.forEach((v,i)=>{const px=w-(a.length-1-i)*st;i?x.lineTo(px,Y(v)):x.moveTo(px,Y(v))});x.stroke();
+}
+const draw=()=>{line("#ct",H.t,[th.tmin,th.tmax]);line("#cg",H.g,[80,th.gwarn])};
+
+/* kontrol dua arah */
+const pub=(sub,obj,retain)=>{
+  if(!client||!client.connected)return toast("Belum terhubung ke broker");
+  client.publish(base+sub,JSON.stringify(obj),{qos:1,retain:!!retain},e=>toast(e?"Gagal mengirim (cek izin akun)":"Terkirim ✓"));
+};
+$("#ctl").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||b.closest("form"))return;
+  if(b.dataset.m)pub("cmd",{cmd:"mute",minutes:+b.dataset.m});
+  else if(b.id==="un")pub("cmd",{cmd:"unmute"});
+  else if(b.id==="st")pub("cmd",{cmd:"status"});
+  else if(b.id==="cal"&&confirm("Kalibrasi baseline gas sekarang? Pastikan udara kulkas bersih."))pub("cmd",{cmd:"calibrate"});
+});
+$("#thr").onsubmit=e=>{e.preventDefault();
+  // retained: perangkat yang sedang offline tetap menerima saat tersambung lagi
+  pub("attributes",{temp_min:+$("#imin").value,temp_max:+$("#imax").value,door_max_s:+$("#idm").value,gas_max:+$("#igm").value},true)};
+
+/* ===== Riwayat InfluxDB melalui backend Flask ===== */
+const localInputValue = d => {
+  const z = new Date(d.getTime() - d.getTimezoneOffset()*60000);
+  return z.toISOString().slice(0,16);
+};
+const histStart = $("#histStart"), histStop = $("#histStop");
+histStart.value = localInputValue(new Date(Date.now()-24*60*60*1000));
+histStop.value = localInputValue(new Date());
+function historyRange(){
+  const a = new Date(histStart.value), b = new Date(histStop.value);
+  if(!histStart.value || !histStop.value || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || a>=b) throw new Error("Rentang tanggal tidak valid.");
+  return {start:a.toISOString(),stop:b.toISOString()};
+}
+function niceTime(v){return v?new Date(v).toLocaleString("id-ID"):"-"}
+function cell(v){return v===null||v===undefined||v===""?"-":String(v)}
+async function loadHistory(){
+  const status=$("#historyStatus"); status.textContent="Mengambil data dari InfluxDB...";
+  try{
+    const range=historyRange(), qs=new URLSearchParams({...range,limit:"1500"});
+    const [hr,er]=await Promise.all([
+      fetch("/api/history?"+qs.toString()),
+      fetch("/api/events?"+new URLSearchParams({...range,limit:"500"}).toString())
+    ]);
+    const hd=await hr.json(), ed=await er.json();
+    if(!hr.ok) throw new Error(hd.error||"Gagal membaca riwayat sensor");
+    if(!er.ok) throw new Error(ed.error||"Gagal membaca riwayat kejadian");
+    const rows=(hd.rows||[]).slice().sort((a,b)=>new Date(a.time)-new Date(b.time));
+    $("#historyRows").innerHTML=rows.length?rows.slice().reverse().map(r=>`<tr><td>${niceTime(r.time)}</td><td>${cell(r.temperature)}</td><td>${cell(r.gas_index)}</td><td>${cell(r.gas_status)}</td><td>${cell(r.door_status)}</td><td>${cell(r.alarm)}</td></tr>`).join(""):'<tr><td colspan="6">Belum ada data pada rentang waktu ini.</td></tr>';
+    const temps=rows.filter(r=>typeof r.temperature==="number").map(r=>r.temperature);
+    const gases=rows.filter(r=>typeof r.gas_index==="number").map(r=>r.gas_index);
+    line("#historyTemp",temps,[th.tmin,th.tmax]);
+    line("#historyGas",gases,[80,th.gwarn]);
+    const events=(ed.rows||[]);
+    $("#eventRows").innerHTML=events.length?events.map(r=>`<tr><td>${niceTime(r.time)}</td><td>${cell(r.event_type)}</td><td>${cell(r.state)}</td><td>${cell(r.message)}</td></tr>`).join(""):'<tr><td colspan="4">Belum ada alarm atau perubahan pintu pada rentang waktu ini.</td></tr>';
+    status.textContent=`InfluxDB: ${rows.length} rekaman sensor dan ${events.length} kejadian ditemukan.`;
+  }catch(e){status.textContent="Gagal memuat riwayat: "+e.message+" Pastikan backend.py berjalan di http://127.0.0.1:5000."}
+}
+function exportHistory(type){
+  try{const range=historyRange(),qs=new URLSearchParams({...range,type});window.location.href="/api/export.csv?"+qs.toString();}
+  catch(e){toast(e.message)}
+}
+$("#loadHistory").addEventListener("click",loadHistory);
+$("#exportTelemetry").addEventListener("click",()=>exportHistory("telemetry"));
+$("#exportEvents").addEventListener("click",()=>exportHistory("events"));
+async function checkBackend(){
+  try{const r=await fetch("/api/health"),d=await r.json();
+    if(!r.ok) $("#historyStatus").textContent="Backend belum siap. Periksa .env dan terminal Python: "+(d.missing_config||[]).join(", ");
+    else if(!d.mqtt_connected) $("#historyStatus").textContent="Backend dan InfluxDB siap, tetapi subscriber MQTT belum tersambung ke CloudAMQP.";
+    else loadHistory();
+  }catch(e){$("#historyStatus").textContent="Backend belum terhubung. Jalankan backend.py dan buka dashboard dari http://127.0.0.1:5000."}
+}
+checkBackend();
+
+/* pengaturan koneksi */
+const dlg=$("#dlg"),f=$("#f"),E=f.elements;
+function openDlg(){["host","user","pass","dev"].forEach(k=>E[k].value=cfg[k]||"");E.admin.checked=!!cfg.admin;dlg.showModal()}
+$("#cfgBtn").onclick=openDlg;
+f.onsubmit=()=>{
+  cfg={host:E.host.value.trim().replace(/^https?:\/\//,"" ).replace(/\/$/,""),user:E.user.value.trim(),pass:E.pass.value,dev:E.dev.value.trim()||"device_001",admin:E.admin.checked};
+  if(!cfg.host||!cfg.user||!cfg.pass){toast("Host, username, dan password wajib diisi");return false;}
+  try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}
+  connect();
+};
+$("#resetCfg").onclick=()=>{
+  try{localStorage.removeItem(KEY)}catch(e){}
+  cfg={...DEF};
+  ["host","user","pass","dev"].forEach(k=>E[k].value=cfg[k]||"");
+  E.admin.checked=false;
+  toast("Pengaturan tersimpan direset. Masukkan password broker terbaru.");
+};
+addEventListener("resize",draw);setInterval(render,1000);draw();connect();
+</script>
+</body>
+</html>
